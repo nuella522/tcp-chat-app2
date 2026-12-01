@@ -1,0 +1,2 @@
+-r requirements-audio.txt
+livekit>=1.0,<2

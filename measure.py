@@ -11,17 +11,16 @@ Example: python measure.py 127.0.0.1 5000 50 100
 import json
 import socket
 import statistics
-import secrets
 import sys
+import threading
 import time
-import uuid
 
 host = sys.argv[1]
 port = int(sys.argv[2])
 size = int(sys.argv[3])
 count = int(sys.argv[4]) if len(sys.argv) > 4 else 100
 size = min(size, 900)                       # server limit is 1000 chars of text
-name = f"meas{uuid.uuid4().hex[:12]}"
+name = f"meas{int(time.time()) % 100000}"   # unique username
 
 sock = socket.create_connection((host, port))
 sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -44,14 +43,9 @@ def send(obj):
     sock.sendall((json.dumps(obj) + "\n").encode())
 
 
-password = secrets.token_urlsafe(16)
-send({"type": "register", "username": name, "password": password})
-while next_msg()["type"] != "registered":
+send({"type": "join", "username": name})
+while next_msg()["type"] != "welcome":
     pass
-send({"type": "login", "username": name, "password": password})
-while next_msg()["type"] != "login_ok":
-    pass
-del password
 
 pad = "x" * max(0, size - 8)
 
@@ -73,14 +67,22 @@ print(f"RTT avg {statistics.mean(rtts):.3f} ms | min {min(rtts):.3f} | "
 
 # ---------- 2) throughput ----------
 n = count * 10
+received = [0]
+
+
+def reader():
+    while received[0] < n:
+        m = next_msg()
+        if m.get("type") == "msg" and m.get("from") == name:
+            received[0] += 1
+
+
+rt = threading.Thread(target=reader)
 t0 = time.perf_counter()
+rt.start()
 for i in range(n):
     send({"type": "msg", "text": f"{i:06d}|{pad}"[:size]})
-received = 0
-while received < n:
-    m = next_msg()
-    if m.get("type") == "msg" and m.get("from") == name:
-        received += 1
+rt.join()
 dt = time.perf_counter() - t0
 total_bytes = n * size
 print(f"--- Throughput ({n} msgs, {size} bytes each) ---")

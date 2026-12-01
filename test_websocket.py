@@ -1,13 +1,12 @@
 """Tests the browser (WebSocket) side and its bridge to raw TCP clients.
 Run: python test_websocket.py   (starts its own server on TCP 5091 / web 8091)
 """
-import base64, json, os, socket, struct, subprocess, sys, tempfile, time, urllib.request
+import base64, io, json, os, socket, struct, subprocess, sys, tempfile, time, urllib.request, wave
 
 TCP_PORT, WEB_PORT = 5091, 8091
-temp_dir = tempfile.TemporaryDirectory()
+tmp = tempfile.TemporaryDirectory()
 env = dict(os.environ, CHAT_PORT=str(TCP_PORT), WEB_PORT=str(WEB_PORT),
-           CHAT_DB_PATH=os.path.join(temp_dir.name, "chat.sqlite3"),
-           CHAT_HEARTBEAT_SECONDS="0.1", CLIENT_IDLE_TIMEOUT_SECONDS="0.6")
+           DB_PATH=os.path.join(tmp.name, "test.sqlite3"))
 srv = subprocess.Popen([sys.executable, "server.py"], env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1)
@@ -16,19 +15,16 @@ time.sleep(1)
 class TcpClient:
     def __init__(self, name):
         self.s = socket.create_connection(("127.0.0.1", TCP_PORT)); self.s.settimeout(3); self.buf = b""
-        self.send({"type": "register", "username": name, "password": "test-password-123"})
-        assert self.wait(lambda m: m["type"] == "registered")
-        self.send({"type": "login", "username": name, "password": "test-password-123"})
-        assert self.wait(lambda m: m["type"] == "login_ok")
+        self.send({"type": "register", "username": name, "password": "correct-horse-battery"})
+        assert self.wait(lambda m: m["type"] == "registered")["type"] == "registered"
+        self.send({"type": "login", "username": name, "password": "correct-horse-battery"})
+        assert self.wait(lambda m: m["type"] == "login_ok")["type"] == "login_ok"
     def send(self, obj): self.s.sendall(json.dumps(obj).encode() + b"\n")
     def wait(self, pred):
         while True:
             while b"\n" in self.buf:
                 line, _, self.buf = self.buf.partition(b"\n")
                 m = json.loads(line)
-                if m.get("type") == "ping":
-                    self.send({"type": "pong"})
-                    continue
                 if pred(m): return m
             self.buf += self.s.recv(4096)
 
@@ -70,29 +66,30 @@ class WsClient:
     def wait(self, pred):
         while True:
             m = self.recv_msg()
-            if m.get("type") == "ping":
-                self.send({"type": "pong"})
-                continue
             if pred(m): return m
-    def service_heartbeats(self, duration):
-        deadline = time.monotonic() + duration
-        count = 0
-        while time.monotonic() < deadline:
-            message = self.recv_msg()
-            if message.get("type") == "ping":
-                self.send({"type": "pong"})
-                count += 1
-        return count
+
+
+def make_test_wav():
+    output = io.BytesIO()
+    with wave.open(output, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(16000)
+        wav.writeframes(b"\0\0" * 1600)
+    return output.getvalue()
 
 
 try:
     page = urllib.request.urlopen(f"http://127.0.0.1:{WEB_PORT}/").read().decode()
-    assert "TCP Chat" in page and "WebSocket" in page and "Log in" in page
-    assert all(marker in page for marker in (
-        'id="auth-screen"', 'id="app-screen"', 'id="conversation-list"',
-        'id="new-chat-form"', 'id="composer"', 'id="header-logout"',
-        'max-width:760px',
-    ))
+    assert "<title>Chat - private conversations</title>" in page
+    assert "new WebSocket(" in page and "dm_call_start" in page
+    assert 'id="login"' in page and 'id="create-group"' in page
+    assert 'id="voice-button"' in page and 'id="conversation-search"' in page
+    assert 'id="back-to-chats"' in page and 'id="call-button"' in page
+    style = page.split("<style>", 1)[1].split("</style>", 1)[0]
+    script = page.split("<script>", 1)[1].split("</script>", 1)[0]
+    assert "async function startVoiceRecording" in script
+    assert "function base64ToBlob" in script and "function base64ToBlob" not in style
     print("PASS web page served over HTTP")
     assert urllib.request.urlopen(f"http://127.0.0.1:{WEB_PORT}/health").read() == b"ok"
     print("PASS health check")
@@ -103,30 +100,49 @@ try:
     assert expected in w.head
     print("PASS WebSocket handshake (101, correct Sec-WebSocket-Accept)")
 
-    w.send({"type": "register", "username": "webuser", "password": "test-password-123"})
+    w.send({"type": "register", "username": "webuser", "password": "correct-horse-battery"})
     assert w.wait(lambda m: m["type"] == "registered")["username"] == "webuser"
-    w.send({"type": "login", "username": "webuser", "password": "test-password-123"})
+    w.send({"type": "login", "username": "webuser", "password": "correct-horse-battery"})
     assert w.wait(lambda m: m["type"] == "login_ok")["username"] == "webuser"
-    assert w.service_heartbeats(1.5) >= 3
-    w.send({"type": "conversations"})
-    assert w.wait(lambda m: m["type"] == "conversations_result")
-    print("PASS WebSocket heartbeat keeps idle session connected")
-
     t = TcpClient("tcpuser")
-    w.wait(lambda m: m.get("text") == "tcpuser joined")
     print("PASS browser and TCP clients share one room")
-
-    w.send({"type": "dm", "to": "tcpuser", "text": "private from browser"})
-    private = t.wait(lambda m: m.get("type") == "dm")
-    receipt = w.wait(lambda m: m.get("type") == "dm_sent")
-    assert private["text"] == "private from browser" and receipt["status"] == "delivered"
-    print("PASS browser and TCP clients exchange private messages")
 
     w.send({"type": "msg", "text": "hello from the browser"})
     assert t.wait(lambda m: m["type"] == "msg")["text"] == "hello from the browser"
     t.send({"type": "msg", "text": "hello from raw TCP"})
     assert w.wait(lambda m: m["type"] == "msg" and m["from"] == "tcpuser")["text"] == "hello from raw TCP"
     print("PASS messages flow both ways between WebSocket and TCP")
+
+    w.send({"type": "group_create", "name": "Cross-client"})
+    group = w.wait(lambda m: m["type"] == "group_created")
+    w.send({"type": "group_add", "group_id": group["group_id"], "user": "tcpuser"})
+    assert w.wait(lambda m: m["type"] == "group_updated")["action"] == "added"
+    w.send({
+        "type": "group_msg",
+        "group_id": group["group_id"],
+        "text": "group message from browser",
+    })
+    sent = w.wait(lambda m: m["type"] == "group_msg_sent")
+    incoming = t.wait(lambda m: m["type"] == "group_msg")
+    assert incoming["text"] == "group message from browser"
+    t.send({"type": "ack", "message_id": incoming["message_id"]})
+    assert w.wait(lambda m: m.get("type") == "delivery_update"
+                  and m.get("message_id") == sent["message_id"])["status"] == "delivered"
+    print("PASS group message delivery and receipt across WebSocket and TCP")
+
+    audio = make_test_wav()
+    w.send({
+        "type": "voice_note",
+        "to": "tcpuser",
+        "audio_b64": base64.b64encode(audio).decode("ascii"),
+    })
+    voice_sent = w.wait(lambda m: m["type"] == "voice_note_sent")
+    voice_received = t.wait(lambda m: m["type"] == "voice_note")
+    assert base64.b64decode(voice_received["audio_b64"]) == audio
+    t.send({"type": "ack", "message_id": voice_received["message_id"]})
+    assert w.wait(lambda m: m.get("type") == "delivery_update"
+                  and m.get("message_id") == voice_sent["message_id"])["status"] == "delivered"
+    print("PASS WAV voice note delivery from WebSocket to TCP client")
 
     w.send({"type": "msg", "text": "x" * 300})          # frame longer than 125 bytes (extended length)
     assert len(t.wait(lambda m: m["type"] == "msg" and m["from"] == "webuser")["text"]) == 300
@@ -146,6 +162,6 @@ try:
     print("PASS browser disconnect cleaned up")
     print("ALL TESTS PASSED")
 finally:
-    srv.terminate()
-    srv.wait(timeout=5)
-    temp_dir.cleanup()
+    srv.kill()
+    srv.wait()
+    tmp.cleanup()

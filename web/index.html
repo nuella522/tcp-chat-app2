@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075e54">
+  <title>Chat - private conversations</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2c2b;background:#dce5e2;font-synthesis:none}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh}
+    button,input{font:inherit}
+    button{border:0;border-radius:9px;padding:10px 14px;background:#087f68;color:#fff;cursor:pointer;transition:background .16s,transform .16s}
+    button:hover:not(:disabled){background:#066a59}
+    button:active:not(:disabled){transform:scale(.98)}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    input{min-width:0;border:1px solid #dce4e1;border-radius:10px;padding:11px 13px;background:#f6f8f7;color:#1f2c2b;outline:none}
+    input:focus{border-color:#1aaa86;box-shadow:0 0 0 3px #1aaa8620}
+    .hidden{display:none!important}
+    .muted{color:#6b7b78;font-size:.86rem}
+    #auth{width:min(440px,calc(100% - 32px));margin:9vh auto;padding:34px;background:#fff;border:1px solid #e2e9e6;border-radius:22px;box-shadow:0 24px 70px #17372b20}
+    #auth h1{margin:0;font-size:1.9rem;letter-spacing:-.04em}
+    #auth:before{content:"";width:48px;height:5px;background:#16a77e;border-radius:8px}
+    .stack{display:grid;gap:14px}
+    .auth-actions{display:flex;gap:10px}
+    .auth-actions button{flex:1}
+    #status{min-height:1.4em;color:#a23a2d;font-size:.9rem}
+    #app{height:100vh;max-width:1500px;margin:auto;padding:20px;display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px}
+    .panel{background:#fff;border:1px solid #e1e9e6;border-radius:18px;min-height:0;overflow:hidden;box-shadow:0 12px 36px #19332a10}
+    #sidebar{display:flex;flex-direction:column}
+    .side-head,.chat-head{padding:17px 19px;border-bottom:1px solid #edf1ef}
+    .side-head{display:flex;align-items:center;justify-content:space-between;background:#f7faf9}
+    .side-head h2{margin:0;font-size:1.12rem;letter-spacing:-.02em}
+    .side-head .muted{display:block;margin-top:3px}
+    .side-head button{background:#e8f4f0;color:#087f68;padding:8px 11px;font-size:.84rem}
+    .side-head button:hover{background:#d9eee7}
+    .side-actions{display:flex;gap:8px;padding:12px 14px 8px}
+    .side-actions button{flex:1;padding:9px 10px;font-size:.86rem}
+    #group-create-form{display:flex;gap:7px;padding:0 14px 10px}
+    #group-create-form input{flex:1}
+    #group-create-form button{padding:8px 11px}
+    #new-chat{display:flex;gap:8px;padding:5px 14px 12px}
+    #new-chat input{flex:1}
+    #new-chat button{padding:9px 12px}
+    #conversation-search{margin:0 14px 8px}
+    #conversations{overflow:auto;padding:4px 9px 14px}
+    .conversation{width:100%;text-align:left;background:transparent;color:inherit;display:flex;align-items:center;gap:12px;margin:2px 0;padding:11px 12px;border-radius:12px}
+    .conversation:hover,.conversation.selected{background:#edf7f3}
+    .avatar{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border-radius:50%;background:#d9eee7;color:#087f68;font-weight:750;letter-spacing:.02em}
+    .avatar.group{background:#e9e6f4;color:#6654a3}
+    .conversation-copy{min-width:0;flex:1}
+    .conversation strong,.conversation small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .conversation strong{font-size:.94rem;font-weight:650}
+    .conversation small{margin-top:5px;color:#6b7b78;font-size:.81rem}
+    #chat{display:flex;flex-direction:column;background:#f7faf8}
+    .chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff}
+    .chat-identity{min-width:0;display:flex;align-items:center;gap:12px}
+    #chat-avatar{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:50%;background:#d9eee7;color:#087f68;font-weight:750}
+    #chat-avatar.group{background:#e9e6f4;color:#6654a3}
+    .chat-head h2{margin:0;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #chat-subtitle{display:block;margin-top:3px;color:#75837f;font-size:.8rem}
+    .chat-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+    .chat-tools button{padding:8px 11px;font-size:.83rem}
+    #call-button{background:#e6f5ee;color:#087f68}
+    #call-button:hover{background:#d8eee4}
+    #call-mute{background:#f0f3f2;color:#435350}
+    #members-button{background:#f0f3f2;color:#435350}
+    #call-status{align-self:center;font-size:.8rem;color:#087f68}
+    #call-invite{display:flex;align-items:center;gap:8px;padding:10px 16px;background:#e8f7f0;color:#225f4d}
+    #call-invite-label{flex:1}
+    #call-invite button{padding:8px 11px}
+    #call-decline{background:#f0f3f2;color:#42514f}
+    #members{padding:8px 16px;color:#65736f;border-bottom:1px solid #e4ece9;font-size:.84rem;background:#fff}
+    #group-management{display:flex;gap:7px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #edf1ef;background:#fff}
+    #group-management input{flex:1;min-width:120px}
+    #group-management button{padding:8px 10px;font-size:.82rem}
+    #messages{flex:1;overflow:auto;padding:22px max(18px,5vw);display:flex;flex-direction:column;gap:9px;background-color:#f5f8f6;background-image:radial-gradient(#d5e0dc 0.65px,transparent 0.65px);background-size:18px 18px}
+    .bubble{max-width:min(76%,620px);padding:10px 13px;border-radius:14px 14px 14px 4px;background:#fff;box-shadow:0 2px 3px #17372b0c;overflow-wrap:anywhere}
+    .bubble.mine{align-self:flex-end;border-radius:14px 14px 4px 14px;background:#d9f6e8}
+    .bubble .meta{font-size:.73rem;color:#71817d;margin-bottom:5px}
+    .bubble .body{white-space:pre-wrap;line-height:1.45}
+    #composer{display:flex;align-items:center;gap:9px;padding:13px 15px;border-top:1px solid #edf1ef;background:#fff}
+    #message-input{flex:1;background:#f4f7f6}
+    #voice-button{background:#eee9f8;color:#68539e;white-space:nowrap}
+    #voice-button:hover{background:#e4dcf2}
+    audio{display:block;max-width:100%;margin-top:5px}
+    #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#193c35;color:white;border-radius:10px;padding:10px 15px;max-width:90vw;z-index:5;box-shadow:0 8px 24px #10231e30}
+    .mobile-back{display:none}
+    @media(max-width:760px){
+      body{background:#fff}
+      #app{height:100dvh;padding:0;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);gap:0}
+      .panel{border:0;border-radius:0;box-shadow:none}
+      #sidebar{min-height:0}
+      #chat{display:none}
+      #app.chat-open #sidebar{display:none}
+      #app.chat-open #chat{display:flex}
+      .side-head{padding:17px 16px}
+      .side-actions{padding:12px 14px 8px}
+      #conversations{padding:5px 9px}
+      .conversation{padding:12px}
+      .chat-head{padding:10px 11px;gap:6px}
+      .mobile-back{display:inline-grid;place-items:center;width:34px;height:38px;flex:0 0 34px;padding:0;background:transparent;color:#087f68;font-size:1.45rem}
+      .chat-identity{gap:8px;flex:1}
+      #chat-avatar{width:38px;height:38px;flex-basis:38px}
+      .chat-head h2{font-size:.94rem}
+      .chat-tools{gap:4px}
+      .chat-tools button{font-size:.75rem;padding:7px 8px}
+      #call-status{max-width:96px;font-size:.72rem}
+      #messages{padding:16px 12px}
+      .bubble{max-width:88%}
+      #composer{gap:6px;padding:9px}
+      #voice-button{padding:9px;font-size:.8rem}
+      #send{padding:9px 12px}
+    }
+    @media(max-width:380px){
+      #call-mute{display:none}
+      #members-button{display:none}
+      #voice-button{font-size:0}
+      #voice-button:after{content:"🎙";font-size:1rem}
+    }
+    @media(prefers-color-scheme:dark){
+      :root{color:#e5eeeb;background:#101917}
+      #auth,.panel{background:#192320;border-color:#2b3a36}
+      #auth{box-shadow:0 20px 60px #0005}
+      input{background:#111a17;color:#e5eeeb;border-color:#3a4b46}
+      .side-head,.chat-head,#composer,#members,#group-management{border-color:#2b3a36}
+      .side-head,.chat-head,#composer,#group-management{background:#192320}
+      #chat{background:#101917}
+      #messages{background-color:#121b18;background-image:radial-gradient(#263630 0.65px,transparent 0.65px)}
+      .conversation:hover,.conversation.selected{background:#263b34}
+      .conversation small,.muted,#members,#chat-subtitle{color:#aab9b4}
+      .avatar,#chat-avatar{background:#174d3d;color:#c5f3df}
+      .avatar.group,#chat-avatar.group{background:#3a3158;color:#ddd4ff}
+      .bubble{background:#25312d}
+      .bubble.mine{background:#174d3d}
+      .bubble .meta{color:#bac8c3}
+      #message-input{background:#111a17}
+      #call-button{background:#174d3d;color:#c5f3df}
+      #call-mute,#members-button,#call-decline{background:#2b3a36;color:#d9e3df}
+      #call-invite{background:#173f34;color:#d9f3e7}
+    }
+  </style>
+</head>
+<body>
+  <section id="auth" class="stack">
+    <h1>Stay close, wherever you are.</h1>
+    <p class="muted">Sign in or create an account to continue your private conversations.</p>
+    <input id="username" autocomplete="username" maxlength="16" placeholder="Username">
+    <input id="password" type="password" autocomplete="current-password" maxlength="128" placeholder="Password (12 characters minimum)">
+    <div class="auth-actions">
+      <button id="login">Log in</button>
+      <button id="register">Create account</button>
+    </div>
+    <div id="status" role="status"></div>
+  </section>
+
+  <main id="app" class="hidden">
+    <aside id="sidebar" class="panel">
+      <div class="side-head">
+        <div><h2>Messages</h2><span id="who" class="muted"></span></div>
+        <button id="logout" type="button">Log out</button>
+      </div>
+      <div class="side-actions">
+        <button id="refresh" type="button">Refresh</button>
+        <button id="create-group" type="button">New group</button>
+      </div>
+      <form id="group-create-form" class="inline-form hidden">
+        <input id="group-name" maxlength="50" placeholder="Group name" aria-label="Group name">
+        <button type="submit">Create</button>
+      </form>
+      <div id="new-chat">
+        <input id="new-peer" maxlength="16" placeholder="Username">
+        <button id="start-dm" type="button">New chat</button>
+      </div>
+      <input id="conversation-search" type="search" placeholder="Search conversations" aria-label="Search conversations">
+      <nav id="conversations" aria-label="Conversations"></nav>
+    </aside>
+
+    <section id="chat" class="panel">
+      <header class="chat-head">
+        <div class="chat-identity">
+          <button id="back-to-chats" class="mobile-back" type="button" aria-label="Back to conversations">‹</button>
+          <span id="chat-avatar" aria-hidden="true">C</span>
+          <div class="chat-title-copy">
+            <h2 id="chat-title">Choose a conversation</h2>
+            <span id="chat-subtitle">Your private conversations</span>
+          </div>
+        </div>
+        <div class="chat-tools">
+          <span id="call-status" role="status"></span>
+          <button id="call-button" class="hidden" type="button">Join audio call</button>
+          <button id="call-mute" class="hidden" type="button">Mute</button>
+          <button id="members-button" class="hidden" type="button">Members</button>
+        </div>
+      </header>
+      <div id="call-audio" class="hidden" aria-hidden="true"></div>
+      <div id="call-invite" class="hidden" role="group" aria-label="Incoming audio call">
+        <span id="call-invite-label"></span>
+        <button id="call-accept" type="button">Join</button>
+        <button id="call-decline" type="button">Decline</button>
+      </div>
+      <div id="members" class="hidden"></div>
+      <div id="group-management" class="hidden">
+        <input id="member-name" maxlength="16" placeholder="Username" aria-label="Group member username">
+        <button id="add-member" type="button">Add</button>
+        <button id="remove-member" type="button">Remove</button>
+        <button id="make-admin" type="button">Make admin</button>
+      </div>
+      <div id="messages" aria-live="polite"></div>
+      <form id="composer">
+        <input id="message-input" maxlength="1000" autocomplete="off" placeholder="Write a message" disabled>
+        <button id="voice-button" type="button" disabled>Record voice</button>
+        <button id="send" type="submit" disabled>Send</button>
+      </form>
+    </section>
+  </main>
+  <div id="toast" class="hidden" role="status"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.js"></script>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const state = {
+      ws: null, token: null, username: null, active: null, reconnect: 800,
+      seen: new Set(), recording: null, pendingVoiceBlobs: [],
+      call: null, pendingCallGroupId: null, pendingCallPeer: null, pendingInvite: null,
+      conversations: []
+    };
+    let toastTimer = null;
+
+    function base64ToBlob(encoded, mime) {
+      const binary = atob(encoded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new Blob([bytes], {type:mime});
+    }
+    function pcmToWav(samples, inputRate) {
+      const ratio = inputRate / 16000;
+      const outputLength = Math.floor(samples.length / ratio);
+      const pcm = new Int16Array(outputLength);
+      for (let i = 0; i < outputLength; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.max(start + 1, Math.floor((i + 1) * ratio));
+        let total = 0;
+        for (let j = start; j < Math.min(end, samples.length); j++) total += samples[j];
+        const value = Math.max(-1, Math.min(1, total / Math.max(1, Math.min(end, samples.length) - start)));
+        pcm[i] = value < 0 ? value * 32768 : value * 32767;
+      }
+      const buffer = new ArrayBuffer(44 + pcm.length * 2);
+      const view = new DataView(buffer);
+      const write = (offset, text) => {
+        for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+      };
+      write(0, "RIFF"); view.setUint32(4, 36 + pcm.length * 2, true); write(8, "WAVE");
+      write(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true); view.setUint32(24, 16000, true);
+      view.setUint32(28, 32000, true); view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true); write(36, "data");
+      view.setUint32(40, pcm.length * 2, true);
+      new Int16Array(buffer, 44).set(pcm);
+      return new Blob([buffer], {type:"audio/wav"});
+    }
+    async function startVoiceRecording() {
+      if (!state.active) { toast("Choose a conversation first."); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        toast("Microphone recording requires HTTPS or localhost.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio:{channelCount:1, echoCancellation:true, noiseSuppression:true}
+        });
+        const context = new AudioContext();
+        const source = context.createMediaStreamSource(stream);
+        const processor = context.createScriptProcessor(4096, 1, 1);
+        const mute = context.createGain();
+        mute.gain.value = 0;
+        const chunks = [];
+        let samples = 0;
+        processor.onaudioprocess = (event) => {
+          const chunk = new Float32Array(event.inputBuffer.getChannelData(0));
+          chunks.push(chunk);
+          samples += chunk.length;
+        };
+        source.connect(processor);
+        processor.connect(mute);
+        mute.connect(context.destination);
+        state.recording = {
+          stream, context, source, processor, chunks, inputRate:context.sampleRate,
+          samples:() => samples
+        };
+        $("voice-button").textContent = "Stop & send";
+        toast("Recording. Maximum length is 20 seconds.");
+        state.recording.timer = setTimeout(stopVoiceRecording, 20000);
+      } catch (error) {
+        toast(`Microphone unavailable: ${error.message}`);
+      }
+    }
+    async function stopVoiceRecording() {
+      const recording = state.recording;
+      if (!recording) return;
+      state.recording = null;
+      clearTimeout(recording.timer);
+      recording.processor.disconnect();
+      recording.processor.onaudioprocess = null;
+      recording.source.disconnect();
+      recording.stream.getTracks().forEach((track) => track.stop());
+      await recording.context.close();
+      $("voice-button").textContent = "Record voice";
+      const count = recording.samples();
+      if (!count) { toast("No audio was captured."); return; }
+      const joined = new Float32Array(count);
+      let offset = 0;
+      for (const chunk of recording.chunks) {
+        joined.set(chunk, offset);
+        offset += chunk.length;
+      }
+      const blob = pcmToWav(joined, recording.inputRate);
+      if (blob.size > 700000) { toast("Voice note exceeds the 20-second size limit."); return; }
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      const message = {type:"voice_note", audio_b64:btoa(binary)};
+      if (state.active.kind === "group") message.group_id = state.active.conversation_id;
+      else message.to = state.active.username;
+      if (send(message)) state.pendingVoiceBlobs.push(blob);
+    }
+
+    function toast(text) {
+      $("toast").textContent = text;
+      $("toast").classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $("toast").classList.add("hidden"), 3500);
+    }
+    function setStatus(text) { $("status").textContent = text; }
+    function send(data) {
+      if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+        toast("Not connected to the server.");
+        return false;
+      }
+      state.ws.send(JSON.stringify(data));
+      return true;
+    }
+    function connect() {
+      const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(`${scheme}//${location.host}/ws`);
+      state.ws = ws;
+      ws.onopen = () => {
+        state.reconnect = 800;
+        if (state.token) send({type:"resume", token:state.token});
+        else setStatus("Connected. Log in or create an account.");
+      };
+      ws.onmessage = (event) => {
+        try { handleMessage(JSON.parse(event.data)); }
+        catch (_) { toast("The server sent an unreadable response."); }
+      };
+      ws.onerror = () => setStatus("Connection error.");
+      ws.onclose = () => {
+        state.pendingCallGroupId = null;
+        state.pendingCallPeer = null;
+        leaveVoiceCall(false);
+        if (state.username) setStatus("Connection lost; reconnecting…");
+        setTimeout(connect, state.reconnect);
+        state.reconnect = Math.min(state.reconnect * 2, 10000);
+      };
+    }
+    function authenticated(username) {
+      state.username = username;
+      $("who").textContent = `Signed in as ${username}`;
+      $("auth").classList.add("hidden");
+      $("app").classList.remove("hidden");
+      $("message-input").disabled = false;
+      $("voice-button").disabled = false;
+      $("send").disabled = false;
+      renderCallControls();
+      setStatus("");
+      send({type:"conversations"});
+    }
+    function showAuth() {
+      state.username = null;
+      state.token = null;
+      state.active = null;
+      state.pendingCallGroupId = null;
+      state.pendingCallPeer = null;
+      state.pendingInvite = null;
+      $("app").classList.add("hidden");
+      $("auth").classList.remove("hidden");
+      $("messages").replaceChildren();
+      $("message-input").disabled = true;
+      $("voice-button").disabled = true;
+      $("send").disabled = true;
+      leaveVoiceCall(false);
+      renderCallControls();
+      renderCallInvite();
+    }
+    function handleMessage(message) {
+      switch (message.type) {
+        case "registered":
+          setStatus("Account created. Log in with your new account.");
+          $("password").value = "";
+          break;
+        case "login_ok":
+          state.token = message.token;
+          authenticated(message.username);
+          break;
+        case "session_ok":
+          authenticated(message.username);
+          break;
+        case "logged_out":
+          showAuth();
+          setStatus("You are logged out.");
+          break;
+        case "error":
+          state.pendingCallGroupId = null;
+          state.pendingCallPeer = null;
+          renderCallControls();
+          if (message.code === "invalid_session" || message.code === "session_expired") showAuth();
+          toast(message.reason || "Request failed.");
+          break;
+        case "conversations":
+          renderConversations(message.conversations);
+          break;
+        case "history":
+          renderHistory(message);
+          break;
+        case "dm":
+          acknowledge(message);
+          if (isActiveDm(message)) appendMessage(message, false);
+          send({type:"conversations"});
+          break;
+        case "voice_note_sent": {
+          const blob = state.pendingVoiceBlobs.shift();
+          appendMessage({...message, kind:"voice", from:state.username}, true, blob || null);
+          send({type:"conversations"});
+          break;
+        }
+        case "voice_data": {
+          const blob = base64ToBlob(message.audio_b64, message.audio_mime || "audio/wav");
+          const audio = $("messages").querySelector(
+            `[data-message-id="${message.message_id}"] audio`
+          );
+          if (audio) audio.src = URL.createObjectURL(blob);
+          else toast("Open the conversation containing this voice note first.");
+          break;
+        }
+        case "call_token":
+          state.pendingCallGroupId = null;
+          state.pendingCallPeer = null;
+          state.pendingInvite = null;
+          renderCallInvite();
+          joinVoiceCall(message);
+          break;
+        case "call_invite":
+          if (state.call || state.pendingInvite) {
+            if (message.kind === "dm") send({
+              type:"dm_call_decline",
+              peer:message.peer,
+              call_id:message.call_id
+            });
+            else send({
+              type:"call_decline",
+              group_id:message.group_id,
+              call_id:message.call_id
+            });
+            break;
+          }
+          if (message.kind === "dm") {
+            openConversation({kind:"dm", username:message.peer});
+          } else if (state.active &&
+                     (state.active.kind !== "group" ||
+                      state.active.conversation_id !== message.group_id)) {
+            const group = state.conversations.find((item) =>
+              item.kind === "group" && item.conversation_id === message.group_id
+            );
+            if (group) openConversation(group);
+          }
+          state.pendingInvite = message;
+          renderCallInvite();
+          renderCallControls();
+          toast(message.kind === "dm"
+            ? `${message.from} is calling you.`
+            : `${message.from} is calling you in ${message.group_name}.`);
+          break;
+        case "call_ended":
+          if (state.pendingCallGroupId === message.group_id) {
+            state.pendingCallGroupId = null;
+            renderCallControls();
+          }
+          if (message.kind === "dm" && state.pendingCallPeer &&
+              state.pendingCallPeer.toLowerCase() === message.peer.toLowerCase()) {
+            state.pendingCallPeer = null;
+            renderCallControls();
+          }
+          if (state.pendingInvite &&
+              state.pendingInvite.call_id === message.call_id) {
+            state.pendingInvite = null;
+            renderCallInvite();
+            renderCallControls();
+          }
+          if (state.call && state.call.call_id === message.call_id) {
+            leaveVoiceCall(false);
+            toast(`Audio call ended: ${message.reason}`);
+          }
+          break;
+        case "call_declined":
+          if (message.username && state.call &&
+              state.call.call_id === message.call_id) {
+            if (message.kind === "dm") leaveVoiceCall(false);
+            toast(`${message.username} declined the call.`);
+          }
+          break;
+        case "call_participant_left":
+          if (state.call && state.call.call_id === message.call_id) {
+            toast(`${message.username} left the audio call.`);
+          }
+          break;
+        case "call_left":
+          break;
+        case "group_msg":
+          acknowledge(message);
+          if (state.active && state.active.kind === "group" &&
+              state.active.conversation_id === message.conversation_id) appendMessage(message, false);
+          send({type:"conversations"});
+          break;
+        case "voice_note": {
+          const blob = base64ToBlob(message.audio_b64, message.audio_mime || "audio/wav");
+          appendMessage(message, false, blob);
+          acknowledge(message);
+          send({type:"conversations"});
+          break;
+        }
+        case "dm_sent":
+          if (state.active && state.active.kind === "dm" &&
+              state.active.username.toLowerCase() === message.to.toLowerCase()) {
+            state.active.conversation_id = message.conversation_id;
+          }
+          appendMessage({...message, from:state.username, text:message.text}, true);
+          send({type:"conversations"});
+          break;
+        case "group_msg_sent":
+          if (state.active && state.active.kind === "group" &&
+              state.active.conversation_id === message.group_id) {
+            state.active.name = message.group_name;
+          }
+          appendMessage({...message, from:state.username, text:message.text}, true);
+          send({type:"conversations"});
+          break;
+        case "delivery_update":
+          updateDelivery(message.message_id, message.status);
+          break;
+        case "group_created":
+          toast(`Created “${message.name}” (group ${message.group_id}).`);
+          send({type:"conversations"});
+          openConversation({kind:"group", conversation_id:message.group_id, name:message.name});
+          break;
+        case "group_updated":
+          toast(`${message.username} ${message.action} in ${message.name}.`);
+          if (state.active && state.active.kind === "group") requestMembers();
+          send({type:"conversations"});
+          break;
+        case "group_members":
+          $("members").textContent = message.members.map((item) =>
+            `${item.username} (${item.role})`).join(" · ");
+          $("members").classList.remove("hidden");
+          break;
+        case "ping":
+          break;
+        default:
+          if (message.type) toast(`Unsupported server response: ${message.type}`);
+      }
+    }
+    function isActiveDm(message) {
+      return state.active && state.active.kind === "dm" &&
+        (state.active.username.toLowerCase() === message.from.toLowerCase() ||
+         state.active.username.toLowerCase() === message.to.toLowerCase());
+    }
+    function acknowledge(message) {
+      if (message.from !== state.username) send({type:"ack", message_id:message.message_id});
+    }
+    function renderConversations(items) {
+      state.conversations = items;
+      const nav = $("conversations");
+      nav.replaceChildren();
+      const filter = $("conversation-search").value.trim().toLowerCase();
+      const visibleItems = items.filter((item) => {
+        const title = item.kind === "group" ? item.name : item.username;
+        return !filter || title.toLowerCase().includes(filter) ||
+          (item.last_message || "").toLowerCase().includes(filter);
+      });
+      for (const item of visibleItems) {
+        const title = item.kind === "group" ? item.name : item.username;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "conversation";
+        button.dataset.conversationKey = conversationKey(item);
+        if (state.active && conversationKey(state.active) === button.dataset.conversationKey) {
+          button.classList.add("selected");
+        }
+        const avatar = document.createElement("span");
+        avatar.className = `avatar${item.kind === "group" ? " group" : ""}`;
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.textContent = avatarLabel(title, item.kind === "group");
+        const copy = document.createElement("span");
+        copy.className = "conversation-copy";
+        const strong = document.createElement("strong");
+        strong.textContent = item.kind === "group" ? `# ${title}` : title;
+        const small = document.createElement("small");
+        small.textContent = item.last_message || "No messages yet";
+        copy.append(strong, small);
+        button.append(avatar, copy);
+        button.onclick = () => openConversation(item);
+        nav.appendChild(button);
+      }
+      if (!visibleItems.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = filter ? "No conversations match that search." :
+          "Your conversations will appear here.";
+        nav.appendChild(empty);
+      }
+      renderConversationsSelection();
+    }
+    function conversationKey(item) {
+      return item.kind === "group"
+        ? `group:${item.conversation_id}`
+        : `dm:${item.username.toLowerCase()}`;
+    }
+    function avatarLabel(name, isGroup) {
+      if (isGroup) return "G";
+      const parts = name.trim().split(/[\s_-]+/).filter(Boolean);
+      return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "?";
+    }
+    function openConversation(item) {
+      state.active = item;
+      state.seen.clear();
+      const title = item.kind === "group" ? item.name : item.username;
+      $("chat-title").textContent = item.kind === "group" ? `# ${title}` : title;
+      $("chat-subtitle").textContent = item.kind === "group"
+        ? "Group conversation"
+        : "Private conversation";
+      $("chat-avatar").textContent = avatarLabel(title, item.kind === "group");
+      $("chat-avatar").classList.toggle("group", item.kind === "group");
+      $("app").classList.add("chat-open");
+      $("messages").replaceChildren();
+      const isGroup = item.kind === "group";
+      $("members-button").classList.toggle("hidden", !isGroup);
+      $("group-management").classList.toggle("hidden", !isGroup);
+      $("members").classList.add("hidden");
+      renderCallControls();
+      if (isGroup) send({type:"history", group_id:item.conversation_id});
+      else send({type:"history", user:item.username});
+      renderConversationsSelection();
+    }
+    function renderConversationsSelection() {
+      for (const button of $("conversations").querySelectorAll(".conversation")) {
+        button.classList.toggle("selected", Boolean(
+          state.active &&
+          button.dataset.conversationKey === conversationKey(state.active)
+        ));
+      }
+    }
+    function renderHistory(message) {
+      const isGroup = message.kind === "group" || message.group_id !== undefined;
+      if (isGroup) {
+        if (state.active && state.active.kind === "group" &&
+            state.active.conversation_id === message.group_id) {
+          state.active.name = message.name;
+          $("chat-title").textContent = `# ${message.name}`;
+        }
+      } else if (state.active && state.active.kind === "dm" &&
+                 state.active.username.toLowerCase() === message.peer.toLowerCase()) {
+        state.active.username = message.peer;
+        state.active.conversation_id = message.conversation_id;
+      }
+      $("messages").replaceChildren();
+      state.seen.clear();
+      for (const item of message.messages) appendMessage(item, item.from === state.username);
+    }
+    function appendMessage(message, mine, audioBlob = null) {
+      if (message.message_id && state.seen.has(message.message_id)) return;
+      if (message.message_id) state.seen.add(message.message_id);
+      const bubble = document.createElement("article");
+      bubble.className = `bubble${mine ? " mine" : ""}`;
+      if (message.message_id) bubble.dataset.messageId = message.message_id;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = `${mine ? "You" : message.from || "User"}${message.status ? ` · ${message.status}` : ""}`;
+      const body = document.createElement("div");
+      body.className = "body";
+      if (message.kind === "voice") {
+        if (audioBlob) {
+          const audio = document.createElement("audio");
+          audio.controls = true;
+          audio.src = URL.createObjectURL(audioBlob);
+          body.appendChild(audio);
+        } else {
+          const load = document.createElement("button");
+          load.type = "button";
+          load.textContent = `Load voice note ${message.message_id}`;
+          load.onclick = () => send({type:"voice_get", message_id:message.message_id});
+          body.appendChild(load);
+        }
+      } else {
+        body.textContent = message.text || "";
+      }
+      bubble.append(meta, body);
+      $("messages").appendChild(bubble);
+      $("messages").scrollTop = $("messages").scrollHeight;
+    }
+    function updateDelivery(messageId, status) {
+      const bubble = $("messages").querySelector(`[data-message-id="${messageId}"] .meta`);
+      if (bubble) bubble.textContent = `You · ${status}`;
+    }
+    function requestMembers() {
+      if (state.active && state.active.kind === "group") {
+        send({type:"group_members", group_id:state.active.conversation_id});
+      }
+    }
+    function renderCallControls() {
+      const inCall = Boolean(state.call);
+      const canCall = state.active &&
+        (state.active.kind === "group" || state.active.kind === "dm");
+      $("call-button").classList.toggle("hidden", !inCall && (!canCall || state.pendingInvite));
+      $("call-button").textContent = inCall ? "Leave audio call" : "Start audio call";
+      $("call-mute").classList.toggle("hidden", !inCall);
+      $("call-mute").disabled = !inCall || !state.call.connected;
+      $("call-status").textContent = inCall
+        ? `In call: ${state.call.name} (${state.call.room.remoteParticipants.size + 1}/${state.call.limit})`
+        : (state.pendingCallGroupId !== null || state.pendingCallPeer !== null) ? "Connecting…" : "";
+    }
+    function renderCallInvite() {
+      const invite = state.pendingInvite;
+      $("call-invite").classList.toggle("hidden", !invite);
+      if (invite) {
+        $("call-invite-label").textContent = invite.kind === "dm"
+          ? `${invite.from} is calling you.`
+          : `${invite.from} invited you to an audio call in ${invite.group_name}.`;
+      }
+    }
+    function sendCallLeave(call) {
+      send(call.kind === "dm" ? {
+        type:"dm_call_leave",
+        peer:call.peer,
+        call_id:call.call_id
+      } : {
+        type:"call_leave",
+        group_id:call.group_id,
+        call_id:call.call_id
+      });
+    }
+    async function joinVoiceCall(message) {
+      if (!window.isSecureContext) {
+        send(message.kind === "dm" ? {
+          type:"dm_call_leave",
+          peer:message.peer,
+          call_id:message.call_id
+        } : {
+          type:"call_leave",
+          group_id:message.group_id,
+          call_id:message.call_id
+        });
+        toast("Audio calls require HTTPS or localhost.");
+        return;
+      }
+      if (!window.LivekitClient) {
+        send(message.kind === "dm" ? {
+          type:"dm_call_leave",
+          peer:message.peer,
+          call_id:message.call_id
+        } : {
+          type:"call_leave",
+          group_id:message.group_id,
+          call_id:message.call_id
+        });
+        toast("The LiveKit browser SDK did not load. Check the network and reload.");
+        return;
+      }
+      const {Room, RoomEvent, Track} = window.LivekitClient;
+      const room = new Room({adaptiveStream:true, dynacast:true});
+      const call = {
+        room,
+        kind:message.kind === "dm" ? "dm" : "group",
+        group_id:message.group_id,
+        peer:message.peer,
+        call_id:message.call_id,
+        name:message.kind === "dm" ? message.peer : message.group_name,
+        limit:message.participant_limit || 8,
+        muted:false,
+        connected:false
+      };
+      state.call = call;
+      renderCallControls();
+      room.on(RoomEvent.TrackSubscribed, (track) => {
+        if (track.kind !== Track.Kind.Audio) return;
+        const element = track.attach();
+        element.autoplay = true;
+        element.playsInline = true;
+        $("call-audio").appendChild(element);
+      });
+      room.on(RoomEvent.TrackUnsubscribed, (track) => {
+        for (const element of track.detach()) element.remove();
+      });
+      const updateParticipantCount = () => renderCallControls();
+      room.on(RoomEvent.ParticipantConnected, updateParticipantCount);
+      room.on(RoomEvent.ParticipantDisconnected, updateParticipantCount);
+      room.on(RoomEvent.Disconnected, () => {
+        if (state.call === call) {
+          state.call = null;
+          $("call-audio").replaceChildren();
+          renderCallControls();
+          sendCallLeave(call);
+          toast("You left the audio call.");
+        }
+      });
+      try {
+        await room.connect(message.url, message.token);
+        if (state.call !== call) {
+          await room.disconnect();
+          return;
+        }
+        await room.localParticipant.setMicrophoneEnabled(true, {
+          echoCancellation:true,
+          noiseSuppression:true,
+          autoGainControl:true
+        });
+        if (state.call !== call) return;
+        call.connected = true;
+        $("call-mute").textContent = "Mute";
+        renderCallControls();
+        toast(`Joined the audio call with ${
+          message.kind === "dm" ? message.peer : message.group_name
+        }.`);
+      } catch (error) {
+        if (state.call === call) {
+          state.call = null;
+          sendCallLeave(call);
+          renderCallControls();
+        }
+        await room.disconnect();
+        toast(`Could not join audio call: ${error.message}`);
+      }
+    }
+    function leaveVoiceCall(notifyServer = true) {
+      if (!state.call) return;
+      const call = state.call;
+      const room = call.room;
+      state.call = null;
+      $("call-audio").replaceChildren();
+      renderCallControls();
+      if (notifyServer) sendCallLeave(call);
+      room.disconnect().catch((error) => toast(`Could not leave call cleanly: ${error.message}`));
+    }
+    async function toggleCallMute() {
+      const call = state.call;
+      if (!call) return;
+      const muted = !call.muted;
+      try {
+        await call.room.localParticipant.setMicrophoneEnabled(!muted);
+        if (state.call === call) {
+          call.muted = muted;
+          $("call-mute").textContent = muted ? "Unmute" : "Mute";
+        }
+      } catch (error) {
+        toast(`Could not change microphone state: ${error.message}`);
+      }
+    }
+    function authenticate(type) {
+      const username = $("username").value.trim();
+      const password = $("password").value;
+      if (!username || !password) { setStatus("Enter both username and password."); return; }
+      send({type, username, password});
+      if (type === "login") $("password").value = "";
+    }
+
+    $("login").onclick = () => authenticate("login");
+    $("register").onclick = () => authenticate("register");
+    $("password").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") authenticate("login");
+    });
+    $("voice-button").onclick = () => {
+      if (state.recording) stopVoiceRecording();
+      else startVoiceRecording();
+    };
+    $("call-button").onclick = () => {
+      if (state.call) {
+        leaveVoiceCall();
+        return;
+      }
+      if (!state.active ||
+          (state.active.kind !== "group" && state.active.kind !== "dm")) {
+        toast("Open a conversation to start an audio call.");
+        return;
+      }
+      if (state.pendingCallGroupId !== null || state.pendingCallPeer !== null) return;
+      if (state.active.kind === "dm") {
+        const peer = state.active.username;
+        if (send({type:"dm_call_start", peer})) {
+          state.pendingCallPeer = peer;
+          $("call-status").textContent = "Connecting…";
+        }
+      } else {
+        const groupId = state.active.conversation_id;
+        if (send({type:"call_start", group_id:groupId})) {
+          state.pendingCallGroupId = groupId;
+          $("call-status").textContent = "Connecting…";
+        }
+      }
+    };
+    $("call-mute").onclick = toggleCallMute;
+    $("call-accept").onclick = () => {
+      if (!state.pendingInvite ||
+          state.pendingCallGroupId !== null ||
+          state.pendingCallPeer !== null) return;
+      const invite = state.pendingInvite;
+      const sent = invite.kind === "dm"
+        ? send({
+            type:"dm_call_accept",
+            peer:invite.peer,
+            call_id:invite.call_id
+          })
+        : send({
+            type:"call_accept",
+            group_id:invite.group_id,
+            call_id:invite.call_id
+          });
+      if (sent) {
+        if (invite.kind === "dm") state.pendingCallPeer = invite.peer;
+        else state.pendingCallGroupId = invite.group_id;
+      } else {
+        state.pendingCallGroupId = null;
+        state.pendingCallPeer = null;
+        renderCallControls();
+      }
+    };
+    $("call-decline").onclick = () => {
+      if (!state.pendingInvite) return;
+      const invite = state.pendingInvite;
+      send(invite.kind === "dm" ? {
+        type:"dm_call_decline",
+        peer:invite.peer,
+        call_id:invite.call_id
+      } : {
+        type:"call_decline",
+        group_id:invite.group_id,
+        call_id:invite.call_id
+      });
+      state.pendingInvite = null;
+      renderCallInvite();
+      renderCallControls();
+    };
+    $("logout").onclick = () => send({type:"logout"});
+    $("refresh").onclick = () => send({type:"conversations"});
+    $("conversation-search").addEventListener("input", () => {
+      renderConversations(state.conversations);
+    });
+    $("back-to-chats").onclick = () => $("app").classList.remove("chat-open");
+    $("start-dm").onclick = () => {
+      const username = $("new-peer").value.trim();
+      if (!username) { toast("Enter a username first."); return; }
+      $("new-peer").value = "";
+      openConversation({kind:"dm", username});
+    };
+    $("new-peer").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") $("start-dm").click();
+    });
+    $("create-group").onclick = () => {
+      $("group-create-form").classList.toggle("hidden");
+      $("group-name").focus();
+    };
+    $("group-create-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = $("group-name").value.trim();
+      if (!name) { toast("Enter a group name."); return; }
+      if (send({type:"group_create", name})) {
+        $("group-name").value = "";
+        $("group-create-form").classList.add("hidden");
+      }
+    });
+    $("members-button").onclick = requestMembers;
+    $("add-member").onclick = () => {
+      const user = $("member-name").value.trim();
+      if (user && state.active) send({
+        type:"group_add", group_id:state.active.conversation_id, user
+      });
+    };
+    $("remove-member").onclick = () => {
+      const user = $("member-name").value.trim();
+      if (user && state.active) send({
+        type:"group_remove", group_id:state.active.conversation_id, user
+      });
+    };
+    $("make-admin").onclick = () => {
+      const user = $("member-name").value.trim();
+      if (user && state.active) send({
+        type:"group_admin", group_id:state.active.conversation_id, user
+      });
+    };
+    $("composer").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = $("message-input").value.trim();
+      if (!text || !state.active) { if (!state.active) toast("Choose or start a conversation first."); return; }
+      $("message-input").value = "";
+      if (state.active.kind === "group") send({
+        type:"group_msg", group_id:state.active.conversation_id, text
+      });
+      else send({type:"dm", to:state.active.username, text});
+    });
+
+    connect();
+  </script>
+</body>
+</html>
