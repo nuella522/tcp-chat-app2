@@ -870,7 +870,15 @@
       const username = $("username").value.trim();
       const password = $("password").value;
       if (!username || !password) { setStatus("Enter both username and password."); return; }
-      send({type, username, password});
+      if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) {
+        setStatus("Username must be 3-16 characters: letters, digits, or underscore.");
+        return;
+      }
+      if (password.length < 12 || password.length > 128 || /[\u0000-\u001f\u007f]/.test(password)) {
+        setStatus("Password must be 12-128 characters and contain no control characters.");
+        return;
+      }
+      if (!send({type, username, password})) return;
       if (type === "login") $("password").value = "";
     }
 
